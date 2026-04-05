@@ -1,4 +1,5 @@
 from pathlib import Path
+from urllib.parse import quote
 import subprocess
 import sys
 import numpy as np
@@ -76,7 +77,7 @@ def build_index() -> None:
 
     print(f"Indexing {len(texts)} pages...")
     model = SentenceTransformer(MODEL_NAME)
-    embeddings = model.encode(texts, show_progress_bar=True, device="mps")
+    embeddings = model.encode(texts, show_progress_bar=True, device=None)
 
     np.savez(
         INDEX_PATH,
@@ -90,7 +91,7 @@ def build_index() -> None:
 
 def build_obsidian_url(rel_path: str) -> str:
     """Build obsidian:// URL from a relative wiki path."""
-    file_arg = rel_path.replace(".md", "")
+    file_arg = quote(str(Path(rel_path).with_suffix("")), safe="/")
     return f"obsidian://open?vault={VAULT_NAME}&file={file_arg}"
 
 
@@ -124,7 +125,7 @@ def search() -> None:
     if not query:
         return
 
-    query_emb = model.encode([query], device="mps")[0]
+    query_emb = model.encode([query], device=None)[0]
     top_indices = rank_by_similarity(embeddings, query_emb, top_k=TOP_K)
 
     lines = [
