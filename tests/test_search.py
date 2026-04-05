@@ -42,3 +42,34 @@ def test_text_includes_title_and_body(tmp_path):
     title, text, snippet = extract_text(md)
     assert "Search Test" in text
     assert "Important content" in text
+
+
+import numpy as np
+from search import rank_by_similarity
+
+
+def test_rank_returns_best_match_first():
+    embeddings = np.array([
+        [1.0, 0.0, 0.0],  # page 0: perfect match
+        [0.0, 1.0, 0.0],  # page 1: orthogonal
+        [0.9, 0.1, 0.0],  # page 2: close match
+    ], dtype=np.float32)
+    query = np.array([1.0, 0.0, 0.0], dtype=np.float32)
+    indices = rank_by_similarity(embeddings, query, top_k=3)
+    assert indices[0] == 0
+    assert indices[1] == 2
+
+
+def test_rank_respects_top_k():
+    embeddings = np.random.rand(50, 10).astype(np.float32)
+    query = np.random.rand(10).astype(np.float32)
+    indices = rank_by_similarity(embeddings, query, top_k=5)
+    assert len(indices) == 5
+
+
+def test_rank_handles_single_page():
+    embeddings = np.array([[1.0, 0.0]], dtype=np.float32)
+    query = np.array([1.0, 0.0], dtype=np.float32)
+    indices = rank_by_similarity(embeddings, query, top_k=20)
+    assert len(indices) == 1
+    assert indices[0] == 0

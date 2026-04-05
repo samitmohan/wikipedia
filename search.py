@@ -41,3 +41,13 @@ def extract_text(path: Path) -> tuple[str, str, str]:
     snippet = body[:150].replace("\n", " ").strip()
     full_text = f"{title}\n\n{body}"[:4000]  # ~1024 tokens max
     return title, full_text, snippet
+
+
+def rank_by_similarity(
+    embeddings: np.ndarray, query: np.ndarray, top_k: int = TOP_K
+) -> np.ndarray:
+    """Return indices of top_k pages sorted by cosine similarity to query."""
+    norms = np.linalg.norm(embeddings, axis=1) * np.linalg.norm(query)
+    scores = (embeddings @ query) / (norms + 1e-8)
+    top_k = min(top_k, len(embeddings))
+    return np.argsort(scores)[::-1][:top_k]
