@@ -73,3 +73,59 @@ def test_rank_handles_single_page():
     indices = rank_by_similarity(embeddings, query, top_k=20)
     assert len(indices) == 1
     assert indices[0] == 0
+
+
+from unittest.mock import patch, MagicMock
+from search import build_index, INDEX_PATH, WIKI_ROOT
+
+
+def test_build_index_creates_npz(tmp_path, monkeypatch):
+    # Create fake wiki pages
+    (tmp_path / "concepts").mkdir()
+    (tmp_path / "concepts" / "attention.md").write_text(
+        "---\ntitle: Attention\n---\n\nSelf-attention explanation."
+    )
+    (tmp_path / "concepts" / "moe.md").write_text(
+        "---\ntitle: MoE\n---\n\nMixture of experts."
+    )
+
+    # Patch WIKI_ROOT and INDEX_PATH to use tmp_path
+    monkeypatch.setattr("search.WIKI_ROOT", tmp_path)
+    index_path = tmp_path / "search_index.npz"
+    monkeypatch.setattr("search.INDEX_PATH", index_path)
+
+    # Mock the model to avoid loading 80MB
+    fake_embeddings = np.array([[0.1] * 384, [0.2] * 384], dtype=np.float32)
+    mock_model = MagicMock()
+    mock_model.encode.return_value = fake_embeddings
+
+    with patch("search.SentenceTransformer", return_value=mock_model):
+        build_index()
+
+    assert index_path.exists()
+    data = np.load(index_path, allow_pickle=True)
+    assert set(data.files) == {"embeddings", "paths", "titles", "snippets"}
+    assert data["embeddings"].shape == (2, 384)
+    assert "attention.md" in " ".join(data["paths"].tolist())
+
+
+def test_build_index_skips_raw_directory(tmp_path, monkeypatch):
+    (tmp_path / "raw").mkdir()
+    (tmp_path / "raw" / "book.md").write_text("---\ntitle: Raw\n---\n\nShould be skipped.")
+    (tmp_path / "page.md").write_text("---\ntitle: Page\n---\n\nIncluded.")
+
+    monkeypatch.setattr("search.WIKI_ROOT", tmp_path)
+    index_path = tmp_path / "search_index.npz"
+    monkeypatch.setattr("search.INDEX_PATH", index_path)
+
+    fake_embeddings = np.array([[0.1] * 384], dtype=np.float32)
+    mock_model = MagicMock()
+    mock_model.encode.return_value = fake_embeddings
+
+    with patch("search.SentenceTransformer", return_value=mock_model):
+        build_index()
+
+    data = np.load(index_path, allow_pickle=True)
+    paths = data["paths"].tolist()
+    assert not any("raw" in p for p in paths)
+    assert any("page.md" in p for p in paths)

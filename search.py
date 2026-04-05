@@ -2,6 +2,7 @@ from pathlib import Path
 import subprocess
 import sys
 import numpy as np
+from sentence_transformers import SentenceTransformer
 
 VAULT_NAME = "wiki"
 WIKI_ROOT = Path(__file__).parent
@@ -51,3 +52,36 @@ def rank_by_similarity(
     scores = (embeddings @ query) / (norms + 1e-8)
     top_k = min(top_k, len(embeddings))
     return np.argsort(scores)[::-1][:top_k]
+
+
+def build_index() -> None:
+    """Embed all wiki markdown pages and save to search_index.npz."""
+    md_files = sorted(
+        p for p in WIKI_ROOT.rglob("*.md")
+        if "raw" not in p.parts and "docs" not in p.parts
+    )
+
+    if not md_files:
+        print("No markdown files found.")
+        return
+
+    paths, titles, snippets, texts = [], [], [], []
+    for path in md_files:
+        title, text, snippet = extract_text(path)
+        paths.append(str(path.relative_to(WIKI_ROOT)))
+        titles.append(title)
+        snippets.append(snippet)
+        texts.append(text)
+
+    print(f"Indexing {len(texts)} pages...")
+    model = SentenceTransformer(MODEL_NAME)
+    embeddings = model.encode(texts, show_progress_bar=True, device="mps")
+
+    np.savez(
+        INDEX_PATH,
+        embeddings=embeddings.astype(np.float32),
+        paths=np.array(paths),
+        titles=np.array(titles),
+        snippets=np.array(snippets),
+    )
+    print(f"Done. {len(texts)} pages indexed to {INDEX_PATH}")
