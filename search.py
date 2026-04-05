@@ -56,9 +56,10 @@ def rank_by_similarity(
 
 def build_index() -> None:
     """Embed all wiki markdown pages and save to search_index.npz."""
+    EXCLUDED_DIRS = {"raw", "docs", ".venv", ".git", ".pytest_cache", "node_modules"}
     md_files = sorted(
         p for p in WIKI_ROOT.rglob("*.md")
-        if "raw" not in p.parts and "docs" not in p.parts
+        if not EXCLUDED_DIRS.intersection(p.parts)
     )
 
     if not md_files:
@@ -151,3 +152,25 @@ def search() -> None:
     rel_path = selected.split("\t")[-1]
     url = build_obsidian_url(rel_path)
     subprocess.run(["open", url])
+
+
+def main() -> None:
+    import argparse
+    parser = argparse.ArgumentParser(description="Semantic search for the wiki")
+    parser.add_argument(
+        "command",
+        nargs="?",
+        default="search",
+        choices=["index", "search"],
+        help="'index' to build/rebuild the index, 'search' (default) to search",
+    )
+    args = parser.parse_args()
+
+    if args.command == "index":
+        build_index()
+    else:
+        search()
+
+
+if __name__ == "__main__":
+    main()
