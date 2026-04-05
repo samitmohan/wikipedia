@@ -129,3 +129,25 @@ def test_build_index_skips_raw_directory(tmp_path, monkeypatch):
     paths = data["paths"].tolist()
     assert not any("raw" in p for p in paths)
     assert any("page.md" in p for p in paths)
+
+
+from search import build_obsidian_url, format_result_line
+
+
+def test_build_obsidian_url_strips_extension():
+    url = build_obsidian_url("concepts/neural-networks.md")
+    assert url == "obsidian://open?vault=wiki&file=concepts/neural-networks"
+
+
+def test_build_obsidian_url_nested_path():
+    url = build_obsidian_url("sources/vizuara-visual-ai-book.md")
+    assert url == "obsidian://open?vault=wiki&file=sources/vizuara-visual-ai-book"
+
+
+def test_format_result_line_structure():
+    line = format_result_line(0.87, "Neural Networks", "Neurons, backprop, training", "concepts/nn.md")
+    assert "0.87" in line
+    assert "Neural Networks" in line
+    assert "Neurons" in line
+    # path must be tab-separated at end (for fzf --with-nth parsing)
+    assert line.endswith("\tconcepts/nn.md")

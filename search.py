@@ -85,3 +85,69 @@ def build_index() -> None:
         snippets=np.array(snippets),
     )
     print(f"Done. {len(texts)} pages indexed to {INDEX_PATH}")
+
+
+def build_obsidian_url(rel_path: str) -> str:
+    """Build obsidian:// URL from a relative wiki path."""
+    file_arg = rel_path.replace(".md", "")
+    return f"obsidian://open?vault={VAULT_NAME}&file={file_arg}"
+
+
+def format_result_line(score: float, title: str, snippet: str, path: str) -> str:
+    """Format one fzf result line. Path is tab-separated at end for parsing."""
+    display = f"{score:.2f}  {title}  |  {snippet}"
+    return f"{display}\t{path}"
+
+
+def search() -> None:
+    """Interactive semantic search: embed query, rank pages, select with fzf, open in Obsidian."""
+    # Check fzf
+    if subprocess.run(["which", "fzf"], capture_output=True).returncode != 0:
+        print("fzf not found. Install with: brew install fzf")
+        sys.exit(1)
+
+    # Auto-build index if missing
+    if not INDEX_PATH.exists():
+        print("Index not found. Building now...")
+        build_index()
+
+    data = np.load(INDEX_PATH, allow_pickle=True)
+    embeddings = data["embeddings"]
+    paths = data["paths"].tolist()
+    titles = data["titles"].tolist()
+    snippets = data["snippets"].tolist()
+
+    model = SentenceTransformer(MODEL_NAME)
+
+    query = input("Query: ").strip()
+    if not query:
+        return
+
+    query_emb = model.encode([query], device="mps")[0]
+    top_indices = rank_by_similarity(embeddings, query_emb, top_k=TOP_K)
+
+    lines = [
+        format_result_line(
+            float((embeddings[i] @ query_emb) / (
+                np.linalg.norm(embeddings[i]) * np.linalg.norm(query_emb) + 1e-8
+            )),
+            titles[i],
+            snippets[i],
+            paths[i],
+        )
+        for i in top_indices
+    ]
+
+    result = subprocess.run(
+        ["fzf", "--with-nth=1", "--delimiter=\t", "--height=50%", "--reverse", "--ansi"],
+        input="\n".join(lines).encode(),
+        capture_output=True,
+    )
+
+    if result.returncode != 0:
+        return  # user cancelled (Esc)
+
+    selected = result.stdout.decode().strip()
+    rel_path = selected.split("\t")[-1]
+    url = build_obsidian_url(rel_path)
+    subprocess.run(["open", url])
