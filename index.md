@@ -2,7 +2,7 @@
 
 A catalog of all pages in this wiki. Updated on every ingest.
 
-*Last updated: 2026-04-06 | Total pages: 112*
+*Last updated: 2026-04-06 | Total pages: 130*
 
 ---
 
@@ -73,6 +73,23 @@ A catalog of all pages in this wiki. Updated on every ingest.
 | [[CAP Theorem and Consistency Models]] | CP vs AP, eventual consistency, linearizability, PACELC, consistency spectrum | concept, cs, distributed-systems |
 | [[Microservices Architecture]] | Strangler Fig pattern, service discovery, bounded contexts, decomposition from monolith | concept, cs, systems |
 | [[Message Queues and Kafka]] | Topics, partitions, consumer groups, CDC (Debezium), at-least-once vs exactly-once semantics | concept, cs, systems |
+| [[Docker and Containers]] | Images, Dockerfiles, containers vs VMs, multi-stage builds, container networking | concept, cs, systems |
+| [[Kubernetes]] | Pods, Deployments, Services, Ingress, HPA - orchestrating containerized workloads at scale | concept, cs, systems |
+| [[MLOps]] | Production ML operations: monitoring, drift detection, retraining pipelines, CI/CD for models | concept, cs, ml-systems |
+| [[AI Frameworks]] | PyTorch vs TensorFlow vs JAX - design philosophy, ecosystem, training and inference tradeoffs | concept, cs, ml-systems |
+| [[AI Hardware Acceleration]] | ASICs, FPGAs, TPUs, dataflow architectures - beyond GPU for ML workloads | concept, cs, ml-systems |
+| [[ML Benchmarking]] | MLPerf methodology, metrics, benchmark suites for training and inference | concept, cs, ml-systems |
+| [[ML Security and Adversarial Attacks]] | Adversarial examples, evasion/poisoning/model extraction attacks, defenses | concept, cs, ml-systems |
+| [[Responsible AI]] | Fairness, bias mitigation, explainability, governance, AI ethics frameworks | concept, cs, ml-systems |
+| [[Robust AI]] | Hardware fault tolerance, distribution shift, adversarial robustness in deployed systems | concept, cs, ml-systems |
+| [[Sustainable AI]] | Environmental cost of ML training and inference, carbon accounting, green AI | concept, cs, ml-systems |
+| [[On-Device Learning and Federated Learning]] | Edge model adaptation, federated learning, privacy-preserving collaborative training | concept, cs, ml-systems |
+| [[Compound AI Systems and AGI]] | Multi-model pipelines, agent ensembles, arguments about AGI timelines and definitions | concept, cs, llm |
+| [[CI/CD and GitOps]] | GitHub Actions, GitOps workflows, Argo CD, infrastructure as code for ML pipelines | concept, cs, systems |
+| [[Staging Environments and Deployment Pipelines]] | Environment parity, data sanitization, blue-green deploys, feature flags | concept, cs, systems |
+| [[Content Delivery Networks]] | CDN architecture, edge caching, S3 origin, CloudFront, cache invalidation strategies | concept, cs, systems |
+| [[Edge Computing and Anycast]] | Anycast IP routing, global Kubernetes clusters, regional edge presence, latency optimization | concept, cs, systems |
+| [[Elasticsearch and Search]] | Inverted index, text analysis pipeline, relevance scoring, BM25, hybrid search | concept, cs, systems |
 | [[Storage Engines]] | B-trees, LSM-trees, SSTables, column-oriented storage, data warehousing | concept, cs, databases |
 | [[Data Encoding]] | Thrift, Protocol Buffers, Avro, JSON, schema evolution, REST/RPC, message passing | concept, cs, databases |
 | [[Data Replication]] | Leader/follower, multi-leader, leaderless (Dynamo-style), quorums, consistency guarantees | concept, cs, databases, distributed-systems |
@@ -107,6 +124,7 @@ A catalog of all pages in this wiki. Updated on every ingest.
 | [[Alan Turing]] | Mathematician who defined computability, invented the Turing Machine, and founded theoretical computer science | entity, person, cs, theory |
 | [[Charles Petzold]] | Author and annotator; The Annotated Turing - guide to Turing's 1936 paper | entity, person, cs |
 | [[Roger Williams]] | Author of The Metamorphosis of Prime Intellect; cult AI safety fiction reference | entity, person, fiction |
+| [[Vijay Janapa Reddi]] | Harvard professor, TinyML pioneer; lead author of Machine Learning Systems textbook | entity, person, cs |
 
 ## Personal
 *Empty - journal entries, goals, and health pages added here*
