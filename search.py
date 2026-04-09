@@ -210,10 +210,15 @@ def search() -> None:
 
         context_parts = []
         source_titles = []
-        for i in top_indices[:TOP_K_FOR_LLM]:
-            title, full_text, _ = extract_text(WIKI_ROOT / paths[i])
+        for i in top_indices:
+            p = WIKI_ROOT / paths[i]
+            if not p.exists():
+                continue
+            title, full_text, _ = extract_text(p)
             context_parts.append(f"=== [[{title}]] ===\n{full_text[:MAX_PAGE_CHARS]}")
             source_titles.append(title)
+            if len(context_parts) >= TOP_K_FOR_LLM:
+                break
 
         context = "\n\n".join(context_parts)
         user_content = f"{query}\n\n<wiki_pages>\n{context}\n</wiki_pages>"

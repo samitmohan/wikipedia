@@ -74,9 +74,12 @@ def _retrieve(query: str, n: int) -> list[dict]:
     query_emb = _embed_model.encode([query], device=None)[0]
     top_indices = rank_by_similarity(_index["embeddings"], query_emb, top_k=TOP_K_RETRIEVE)
     results = []
-    for i in top_indices[:n]:
+    for i in top_indices:
         rel_path = _index["paths"][i]
-        title, _, snippet = extract_text(WIKI_ROOT / rel_path)
+        p = WIKI_ROOT / rel_path
+        if not p.exists():
+            continue
+        title, _, snippet = extract_text(p)
         results.append({
             "title": title,
             "snippet": snippet,
@@ -84,6 +87,8 @@ def _retrieve(query: str, n: int) -> list[dict]:
             "url": build_obsidian_url(rel_path),
             "dir": rel_path.split("/")[0],
         })
+        if len(results) >= n:
+            break
     return results
 
 
@@ -161,9 +166,12 @@ async def ask(request: Request):
 
     context_parts = []
     sources = []
-    for i in top_indices[:TOP_K_FOR_LLM]:
+    for i in top_indices:
         rel_path = _index["paths"][i]
-        title, full_text, snippet = extract_text(WIKI_ROOT / rel_path)
+        p = WIKI_ROOT / rel_path
+        if not p.exists():
+            continue
+        title, full_text, snippet = extract_text(p)
         context_parts.append(f"=== [[{title}]] ===\n{full_text[:MAX_PAGE_CHARS]}")
         sources.append({
             "title": title,
@@ -172,6 +180,8 @@ async def ask(request: Request):
             "url": build_obsidian_url(rel_path),
             "dir": rel_path.split("/")[0],
         })
+        if len(sources) >= TOP_K_FOR_LLM:
+            break
 
     context = "\n\n".join(context_parts)
     user_content = f"{query}\n\n<wiki_pages>\n{context}\n</wiki_pages>"

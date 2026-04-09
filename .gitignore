@@ -31,5 +31,8 @@ raw/*.epub
 raw/*.mobi
 raw/*.md
 
+# Raw video files (keep compressed demo.mp4, ignore originals)
+*.mov
+
 # macOS
 .DS_Store

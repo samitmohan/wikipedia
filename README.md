@@ -7,6 +7,10 @@ Built on the [LLM Wiki](llm-wiki.md) pattern: the LLM writes and maintains all p
 you source and curate. Knowledge compounds across sessions instead of being re-derived
 on every query.
 
+## Demo
+
+<video src="demo.mp4" controls width="100%"></video>
+
 ## Structure
 
 ```
