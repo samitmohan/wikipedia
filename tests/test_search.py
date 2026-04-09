@@ -1,22 +1,24 @@
 from pathlib import Path
+import numpy as np
 import pytest
-from search import extract_text
+from unittest.mock import patch, MagicMock
 
+from search import extract_text, rank_by_similarity, build_index, build_obsidian_url
+from search import INDEX_PATH, WIKI_ROOT
+
+
+# ─── extract_text ───
 
 def test_extract_title_from_frontmatter(tmp_path):
     md = tmp_path / "test.md"
-    md.write_text(
-        "---\ntitle: My Test Page\ntags: [concept]\n---\n\n# Heading\n\nSome body text here."
-    )
+    md.write_text("---\ntitle: My Test Page\ntags: [concept]\n---\n\n# Heading\n\nSome body text here.")
     title, text, snippet = extract_text(md)
     assert title == "My Test Page"
 
 
 def test_extract_body_excludes_frontmatter(tmp_path):
     md = tmp_path / "test.md"
-    md.write_text(
-        "---\ntitle: My Test Page\n---\n\nBody content starts here."
-    )
+    md.write_text("---\ntitle: My Test Page\n---\n\nBody content starts here.")
     title, text, snippet = extract_text(md)
     assert "title:" not in text
     assert "Body content starts here" in text
@@ -44,9 +46,7 @@ def test_text_includes_title_and_body(tmp_path):
     assert "Important content" in text
 
 
-import numpy as np
-from search import rank_by_similarity
-
+# ─── rank_by_similarity ───
 
 def test_rank_returns_best_match_first():
     embeddings = np.array([
@@ -75,12 +75,9 @@ def test_rank_handles_single_page():
     assert indices[0] == 0
 
 
-from unittest.mock import patch, MagicMock
-from search import build_index, INDEX_PATH, WIKI_ROOT
-
+# ─── build_index ───
 
 def test_build_index_creates_npz(tmp_path, monkeypatch):
-    # Create fake wiki pages
     (tmp_path / "concepts").mkdir()
     (tmp_path / "concepts" / "attention.md").write_text(
         "---\ntitle: Attention\n---\n\nSelf-attention explanation."
@@ -89,12 +86,10 @@ def test_build_index_creates_npz(tmp_path, monkeypatch):
         "---\ntitle: MoE\n---\n\nMixture of experts."
     )
 
-    # Patch WIKI_ROOT and INDEX_PATH to use tmp_path
     monkeypatch.setattr("search.WIKI_ROOT", tmp_path)
     index_path = tmp_path / "search_index.npz"
     monkeypatch.setattr("search.INDEX_PATH", index_path)
 
-    # Mock the model to avoid loading 80MB
     fake_embeddings = np.array([[0.1] * 384, [0.2] * 384], dtype=np.float32)
     mock_model = MagicMock()
     mock_model.encode.return_value = fake_embeddings
@@ -131,8 +126,7 @@ def test_build_index_skips_raw_directory(tmp_path, monkeypatch):
     assert any("page.md" in p for p in paths)
 
 
-from search import build_obsidian_url, format_result_line
-
+# ─── build_obsidian_url ───
 
 def test_build_obsidian_url_strips_extension():
     url = build_obsidian_url("concepts/neural-networks.md")
@@ -142,12 +136,3 @@ def test_build_obsidian_url_strips_extension():
 def test_build_obsidian_url_nested_path():
     url = build_obsidian_url("sources/vizuara-visual-ai-book.md")
     assert url == "obsidian://open?vault=wiki&file=sources/vizuara-visual-ai-book"
-
-
-def test_format_result_line_structure():
-    line = format_result_line(0.87, "Neural Networks", "Neurons, backprop, training", "concepts/nn.md")
-    assert "0.87" in line
-    assert "Neural Networks" in line
-    assert "Neurons" in line
-    # path must be tab-separated at end (for fzf --with-nth parsing)
-    assert line.endswith("\tconcepts/nn.md")

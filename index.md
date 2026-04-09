@@ -2,7 +2,7 @@
 
 A catalog of all pages in this wiki. Updated on every ingest.
 
-*Last updated: 2026-04-06 | Total pages: 130*
+*Last updated: 2026-04-07 | Total pages: 133*
 
 ---
 
@@ -18,8 +18,7 @@ A catalog of all pages in this wiki. Updated on every ingest.
 | [[Transformer Architecture]] | BPE tokenization, self-attention, GPT, sampling strategies | concept, cs, llm, transformers |
 | [[Tokenization]] | BPE, WordPiece, SentencePiece - converting text to token IDs | concept, cs |
 | [[LLM Pretraining]] | Next-token prediction, training loop, decoding strategies, cross-entropy | concept, cs |
-| [[LLM Fine-Tuning]] | SFT, DPO, RLHF, adapters, LoRA, QLoRA - full fine-tuning pipeline | concept, cs |
-| [[Finetuning]] | When to finetune, memory math, PEFT, model merging - production lens | concept, cs |
+| [[LLM Fine-Tuning]] | When to fine-tune, memory math, SFT, DPO, RLHF, LoRA, QLoRA, model merging, tactics | concept, cs, llm, finetuning |
 | [[LoRA]] | Low-rank weight decomposition for parameter-efficient fine-tuning | concept, cs |
 | [[Prompt Engineering]] | Zero/few-shot, CoT, self-consistency, tree-of-thought, defensive prompting | concept, cs |
 | [[LLM Evaluation]] | Perplexity, AI-as-a-judge, Elo ratings, evaluation pipeline design | concept, cs |
@@ -97,6 +96,9 @@ A catalog of all pages in this wiki. Updated on every ingest.
 | [[Database Transactions]] | ACID, isolation levels, snapshot isolation, SSI, 2PL, write skew, serializable execution | concept, cs, databases |
 | [[Stream and Batch Processing]] | MapReduce, Spark, Flink, Kafka, CDC, event sourcing, lambda/kappa architectures | concept, cs, databases, data-engineering |
 | [[Data Models and Query Languages]] | Relational, document, graph models; SQL, Cypher, SPARQL; schema-on-read vs schema-on-write | concept, cs, databases |
+| [[moc-llm-stack]] | Guided narrative tour of the full LLM pipeline: foundation → pretraining → fine-tuning → serving | concept, cs, llm, moc |
+| [[moc-gpu-cuda]] | Learning path through GPU/CUDA: programming model → memory hierarchy → kernels → inference | concept, cs, cuda, gpu, moc |
+| [[moc-ml-systems]] | Narrative MOC for production ML: lifecycle → data → training → deployment → ops → ethics | concept, cs, ml-systems, moc |
 
 ## Entities
 | Page | Summary | Tags |
@@ -127,7 +129,9 @@ A catalog of all pages in this wiki. Updated on every ingest.
 | [[Vijay Janapa Reddi]] | Harvard professor, TinyML pioneer; lead author of Machine Learning Systems textbook | entity, person, cs |
 
 ## Personal
-*Empty - journal entries, goals, and health pages added here*
+| Page | Summary | Tags |
+|------|---------|------|
+| [[goals]] | Samit's current focus, learning goals, projects, reading queue, long-term direction | personal, goal |
 
 ## Sources
 | Page | Summary | Tags |

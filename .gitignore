@@ -1,4 +1,35 @@
-.DS_Store
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+.pytest_cache/
+
+# Wiki search index (generated - rebuild with: uv run search.py index)
+search_index.npz
+
+# Graphify artifacts
+.graphify_*
+graphify-out/
+
+# Claude Code internals
+docs/
+.claude/
+
+# Obsidian - keep config JSON, exclude plugin binaries and session state
+.obsidian/plugins/
 .obsidian/workspace.json
 .obsidian/workspace-mobile.json
-search_index.npz
+
+# Obsidian scratch files
+*.canvas
+*.base
+
+# Raw source files - keep locally, not in git
+raw/*.pdf
+raw/*.epub
+raw/*.mobi
+raw/*.md
+
+# macOS
+.DS_Store

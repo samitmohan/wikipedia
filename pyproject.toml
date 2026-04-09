@@ -5,7 +5,15 @@ requires-python = ">=3.11"
 dependencies = [
     "sentence-transformers",
     "numpy",
+    "anthropic",
+    "ollama",
+    "fastapi",
+    "uvicorn[standard]",
 ]
 
 [project.optional-dependencies]
 dev = ["pytest"]
+
+[project.scripts]
+wiki = "search:main"
+wiki-app = "app:main"

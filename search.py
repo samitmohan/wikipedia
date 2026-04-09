@@ -1,24 +1,64 @@
+"""
+Wiki CLI - semantic search + LLM Q&A over your personal wiki.
+
+Usage:
+  uv run search.py          # interactive chat
+  uv run search.py index    # rebuild the search index
+
+LLM backend (auto-detected):
+  - Claude (claude-opus-4-6)  if ANTHROPIC_API_KEY is set
+  - Ollama (llama3 by default) otherwise - requires `ollama serve`
+
+Env vars:
+  ANTHROPIC_API_KEY   - Anthropic API key (enables Claude backend)
+  OLLAMA_MODEL        - Ollama model name (default: llama3)
+  OLLAMA_HOST         - Ollama base URL (default: http://localhost:11434)
+"""
 from pathlib import Path
 from urllib.parse import quote
-import subprocess
-import sys
+import os
 import numpy as np
 from sentence_transformers import SentenceTransformer
+
+# ─── Config ─────────────────────────────────────────────────────────────────
 
 VAULT_NAME = "wiki"
 WIKI_ROOT = Path(__file__).parent
 INDEX_PATH = WIKI_ROOT / "search_index.npz"
-MODEL_NAME = "all-MiniLM-L6-v2"
-TOP_K = 20
+EMBED_MODEL_NAME = "all-MiniLM-L6-v2"
+TOP_K_RETRIEVE = 20
+TOP_K_FOR_LLM = 8
+MAX_PAGE_CHARS = 6000
+CLAUDE_MODEL = "claude-opus-4-6"
 
+EXCLUDED_DIRS = {
+    "raw", "docs", ".venv", ".git", ".pytest_cache", "node_modules", "graphify-out"
+}
+
+# LLM backend: Claude if ANTHROPIC_API_KEY is set, otherwise Ollama
+ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
+OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "llama3")
+OLLAMA_HOST = os.environ.get("OLLAMA_HOST", "http://localhost:11434")
+BACKEND: str = "claude" if ANTHROPIC_API_KEY else "ollama"
+
+SYSTEM_PROMPT = """You are a personal research assistant for a second-brain wiki.
+
+Answer questions using ONLY the provided wiki pages. Rules:
+- Synthesize across pages when the answer spans multiple topics
+- Cite pages using [[Page Title]] notation
+- If the answer isn't in the provided pages, say "Not in wiki"
+- No filler phrases - be direct and information-dense"""
+
+
+# ─── Core library ────────────────────────────────────────────────────────────
 
 def extract_text(path: Path) -> tuple[str, str, str]:
     """Parse a markdown file. Returns (title, full_text, snippet)."""
     content = path.read_text(encoding="utf-8")
     lines = content.splitlines()
 
-    title = path.stem  # fallback
-    body_lines = []
+    title = path.stem
+    body_lines: list[str] = []
     in_frontmatter = False
     frontmatter_seen = False
 
@@ -37,16 +77,16 @@ def extract_text(path: Path) -> tuple[str, str, str]:
         body_lines.append(line)
 
     if not frontmatter_seen:
-        body_lines = lines  # no frontmatter, all lines are body
+        body_lines = lines
 
     body = "\n".join(body_lines).strip()
     snippet = body[:150].replace("\n", " ").strip()
-    full_text = f"{title}\n\n{body}"[:4000]  # ~1024 tokens max
+    full_text = f"# {title}\n\n{body}"
     return title, full_text, snippet
 
 
 def rank_by_similarity(
-    embeddings: np.ndarray, query: np.ndarray, top_k: int = TOP_K
+    embeddings: np.ndarray, query: np.ndarray, top_k: int = TOP_K_RETRIEVE
 ) -> np.ndarray:
     """Return indices of top_k pages sorted by cosine similarity to query."""
     norms = np.linalg.norm(embeddings, axis=1) * np.linalg.norm(query)
@@ -57,12 +97,10 @@ def rank_by_similarity(
 
 def build_index() -> None:
     """Embed all wiki markdown pages and save to search_index.npz."""
-    EXCLUDED_DIRS = {"raw", "docs", ".venv", ".git", ".pytest_cache", "node_modules"}
     md_files = sorted(
         p for p in WIKI_ROOT.rglob("*.md")
         if not EXCLUDED_DIRS.intersection(p.parts)
     )
-
     if not md_files:
         print("No markdown files found.")
         return
@@ -73,10 +111,10 @@ def build_index() -> None:
         paths.append(str(path.relative_to(WIKI_ROOT)))
         titles.append(title)
         snippets.append(snippet)
-        texts.append(text)
+        texts.append(text[:2000])  # embed model caps at ~256 tokens anyway
 
     print(f"Indexing {len(texts)} pages...")
-    model = SentenceTransformer(MODEL_NAME)
+    model = SentenceTransformer(EMBED_MODEL_NAME)
     embeddings = model.encode(texts, show_progress_bar=True, device=None)
 
     np.savez(
@@ -90,80 +128,118 @@ def build_index() -> None:
 
 
 def build_obsidian_url(rel_path: str) -> str:
-    """Build obsidian:// URL from a relative wiki path."""
+    """Build obsidian:// deep-link from a relative wiki path."""
     file_arg = quote(str(Path(rel_path).with_suffix("")), safe="/")
     return f"obsidian://open?vault={VAULT_NAME}&file={file_arg}"
 
 
-def format_result_line(score: float, title: str, snippet: str, path: str) -> str:
-    """Format one fzf result line. Path is tab-separated at end for parsing."""
-    display = f"{score:.2f}  {title}  |  {snippet}"
-    return f"{display}\t{path}"
+# ─── LLM streaming (CLI / synchronous) ──────────────────────────────────────
 
+def _stream_claude(system: str, messages: list[dict]) -> str:
+    import anthropic
+    client = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
+    full = ""
+    with client.messages.stream(
+        model=CLAUDE_MODEL,
+        max_tokens=2048,
+        system=system,
+        messages=messages,
+    ) as stream:
+        for text in stream.text_stream:
+            print(text, end="", flush=True)
+            full += text
+    return full
+
+
+def _stream_ollama(system: str, messages: list[dict]) -> str:
+    import ollama
+    client = ollama.Client(host=OLLAMA_HOST)
+    ollama_msgs = [{"role": "system", "content": system}] + messages
+    full = ""
+    for chunk in client.chat(model=OLLAMA_MODEL, messages=ollama_msgs, stream=True):
+        text = chunk["message"]["content"]
+        print(text, end="", flush=True)
+        full += text
+    return full
+
+
+def stream_llm(system: str, messages: list[dict]) -> str:
+    """Stream LLM to stdout, return full response. Uses BACKEND constant."""
+    if BACKEND == "claude":
+        return _stream_claude(system, messages)
+    return _stream_ollama(system, messages)
+
+
+# ─── CLI ─────────────────────────────────────────────────────────────────────
 
 def search() -> None:
-    """Interactive semantic search: embed query, rank pages, select with fzf, open in Obsidian."""
-    # Check fzf
-    if subprocess.run(["which", "fzf"], capture_output=True).returncode != 0:
-        print("fzf not found. Install with: brew install fzf")
-        sys.exit(1)
-
-    # Auto-build index if missing
+    """Interactive chat over your wiki."""
     if not INDEX_PATH.exists():
-        print("Index not found. Building now...")
+        print("Index not found - building now...")
         build_index()
 
     data = np.load(INDEX_PATH, allow_pickle=True)
     embeddings = data["embeddings"]
     paths = data["paths"].tolist()
-    titles = data["titles"].tolist()
-    snippets = data["snippets"].tolist()
 
-    model = SentenceTransformer(MODEL_NAME)
+    embed_model = SentenceTransformer(EMBED_MODEL_NAME)
+    conversation: list[dict] = []
 
-    query = input("Query: ").strip()
-    if not query:
-        return
+    backend_label = f"Claude ({CLAUDE_MODEL})" if BACKEND == "claude" else f"Ollama ({OLLAMA_MODEL})"
+    print(f"\nWiki Chat [{backend_label}]")
+    print("Commands: 'exit' to quit, 'clear' to reset conversation\n")
 
-    query_emb = model.encode([query], device=None)[0]
-    top_indices = rank_by_similarity(embeddings, query_emb, top_k=TOP_K)
+    while True:
+        try:
+            query = input("You: ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            break
 
-    lines = [
-        format_result_line(
-            float((embeddings[i] @ query_emb) / (
-                np.linalg.norm(embeddings[i]) * np.linalg.norm(query_emb) + 1e-8
-            )),
-            titles[i],
-            snippets[i],
-            paths[i],
-        )
-        for i in top_indices
-    ]
+        if not query:
+            continue
+        if query.lower() in {"exit", "quit"}:
+            break
+        if query.lower() == "clear":
+            conversation.clear()
+            print("Conversation cleared.\n")
+            continue
 
-    result = subprocess.run(
-        ["fzf", "--with-nth=1", "--delimiter=\t", "--height=50%", "--reverse", "--ansi"],
-        input="\n".join(lines).encode(),
-        capture_output=True,
-    )
+        query_emb = embed_model.encode([query], device=None)[0]
+        top_indices = rank_by_similarity(embeddings, query_emb, top_k=TOP_K_RETRIEVE)
 
-    if result.returncode != 0:
-        return  # user cancelled (Esc)
+        context_parts = []
+        source_titles = []
+        for i in top_indices[:TOP_K_FOR_LLM]:
+            title, full_text, _ = extract_text(WIKI_ROOT / paths[i])
+            context_parts.append(f"=== [[{title}]] ===\n{full_text[:MAX_PAGE_CHARS]}")
+            source_titles.append(title)
 
-    selected = result.stdout.decode().strip()
-    rel_path = selected.split("\t")[-1]
-    url = build_obsidian_url(rel_path)
-    subprocess.run(["open", url])
+        context = "\n\n".join(context_parts)
+        user_content = f"{query}\n\n<wiki_pages>\n{context}\n</wiki_pages>"
+        conversation.append({"role": "user", "content": user_content})
+
+        print()
+        try:
+            full_response = stream_llm(SYSTEM_PROMPT, conversation)
+        except Exception as e:
+            print(f"\nLLM error: {e}")
+            conversation.pop()
+            continue
+
+        print(f"\n\nSources: {', '.join(source_titles[:5])}\n")
+        conversation.append({"role": "assistant", "content": full_response})
 
 
 def main() -> None:
     import argparse
-    parser = argparse.ArgumentParser(description="Semantic search for the wiki")
+    parser = argparse.ArgumentParser(description="Wiki semantic search CLI")
     parser.add_argument(
         "command",
         nargs="?",
         default="search",
         choices=["index", "search"],
-        help="'index' to build/rebuild the index, 'search' (default) to search",
+        help="'index' to build/rebuild the index, 'search' to chat (default)",
     )
     args = parser.parse_args()
 

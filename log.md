@@ -147,3 +147,25 @@ Files created: `CLAUDE.md`, `index.md`, `log.md`, `overview.md`
 Git initialized on `main` branch.
 
 Domain: personal (goals, health, journal), research (CS, papers, articles), reading notes.
+
+---
+
+## [2026-04-07] update | Maps of Content and goals page
+
+Created four new pages: three Maps of Content (MOCs) providing narrative navigation through the major knowledge clusters, and a goals page for the personal section.
+
+MOCs are guided tours - each section explains how concepts connect and provides curated wikilinks. They cross-reference each other as an entry point system.
+
+Pages created: [[moc-llm-stack]], [[moc-gpu-cuda]], [[moc-ml-systems]], [[goals]]
+Pages updated: [[index]]
+
+---
+
+## [2026-04-09] update | Wiki structural improvements
+
+Merged duplicate pages [[Finetuning]] and [[LLM Fine-Tuning]] into a single definitive page. The merged page integrates: when-to-finetune decision framework, memory bottleneck analysis (16P bytes formula), numerical format comparison table, model merging techniques (LERP/TIES/DARE), finetuning tactics, and all PEFT variants (LoRA, QLoRA, adapters, prefix/prompt tuning).
+
+Pages deleted: [[Finetuning]]
+Pages updated: [[LLM Fine-Tuning]] (merged), [[index]] (page count 130 → 133)
+
+Evaluated Graphify and StixDB for integration. Graphify installed; StixDB skipped (Obsidian graph + existing search.py already solve the problems it targets). Graphify run pending.
